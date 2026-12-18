@@ -24,8 +24,10 @@
 Альтернатива одной командой в PowerShell:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://<твой-логин>.github.io/ut99-boost/install.ps1 -OutFile $env:TEMP\ut99-boost.ps1; & $env:TEMP\ut99-boost.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://kofaffy-png.github.io/ut99-boost/install.ps1 -OutFile $env:TEMP\ut99-boost.ps1; & $env:TEMP\ut99-boost.ps1"
 ```
+
+Страница: https://kofaffy-png.github.io/ut99-boost/
 
 ## Если FPS всё ещё низкий
 
