@@ -128,11 +128,15 @@ function Show-ReplyWindow([string]$ReplyText) {
     $form.AcceptButton = $ok
     $form.CancelButton = $ok
 
+    # текст ответа сразу кладём в буфер обмена, чтобы его можно было вставить без лишних действий
+    try { [System.Windows.Forms.Clipboard]::SetText($ReplyText) } catch { }
+
     try { [System.Media.SystemSounds]::Exclamation.Play() } catch { }
 
     $form.Add_Shown({
         $form.Activate()
         $form.TopMost = $true
+        try { [System.Windows.Forms.Clipboard]::SetText($box.Text) } catch { }
         $box.SelectionStart = 0
         $box.SelectionLength = 0
         $box.Focus()
