@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UT99 Boost — патч и настройка Unreal Tournament</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 48px 20px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #1d2b45, #0b0f17 60%);
+    color: #e7ecf5; line-height: 1.6;
+  }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 2.2rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+  h1 span { color: #ff7a3d; }
+  .sub { color: #9fb0c9; margin: 0 0 32px; }
+  .card {
+    background: #111826; border: 1px solid #22304a; border-radius: 14px;
+    padding: 24px; margin-bottom: 18px;
+  }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; color: #ffb08a; text-transform: uppercase; letter-spacing: .08em; }
+  ol, ul { margin: 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  a.btn {
+    display: inline-block; background: #ff7a3d; color: #1a0d05; font-weight: 700;
+    padding: 14px 26px; border-radius: 10px; text-decoration: none; margin: 8px 0;
+  }
+  a.btn:hover { background: #ff9361; }
+  code {
+    background: #0a1018; border: 1px solid #22304a; border-radius: 8px;
+    padding: 2px 7px; font-size: .9em; color: #b8e0ff;
+  }
+  pre {
+    background: #0a1018; border: 1px solid #22304a; border-radius: 10px;
+    padding: 14px; overflow-x: auto; font-size: .85rem; color: #b8e0ff;
+  }
+  .note { color: #9fb0c9; font-size: .92rem; }
+  .warn { border-left: 3px solid #ffb02e; padding-left: 14px; color: #d9c48f; }
+  footer { color: #6d7f99; font-size: .85rem; margin-top: 28px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>UT99 <span>Boost</span></h1>
+  <p class="sub">Community-патч OldUnreal 469f и настройка рендера для слабого ПК.</p>
+
+  <div class="card">
+    <h2>Скачать</h2>
+    <a class="btn" href="UT99-Boost.zip">Скачать UT99-Boost.zip</a>
+    <p class="note">Внутри: установщик, запускалка и инструкция. Файлы игры не входят.</p>
+  </div>
+
+  <div class="card">
+    <h2>Как установить</h2>
+    <ol>
+      <li>Распакуй архив в любую папку.</li>
+      <li>Запусти <code>run.cmd</code>. Если игра в <code>Program Files</code> — подтверди UAC, скрипт сам перезапустится с правами администратора.</li>
+      <li>Дальше всё автоматически: поиск игры, загрузка (~110 МБ), проверка SHA-256, бэкап, распаковка патча.</li>
+      <li>Готово: игра запускается в 1024×768 без vsync.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>Если FPS всё ещё низкий</h2>
+    <ul>
+      <li>Options → Preferences → Video → Renderer: попробуй <b>XOpenGL</b> или <b>SoftDrv</b>.</li>
+      <li>Разрешение 800×600, сглаживание и динамические тени — выключить.</li>
+      <li>Закрой браузер и фоновые программы.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Одна команда</h2>
+    <pre>powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://ЛОГИН.github.io/ut99-boost/install.ps1 -OutFile $env:TEMP\ut99-boost.ps1; & $env:TEMP\ut99-boost.ps1"</pre>
+    <p class="note">Замени <code>ЛОГИН</code> на свой GitHub-логин.</p>
+  </div>
+
+  <p class="warn">Патч 469f распространяется проектом OldUnreal. Репозиторий не содержит файлов игры и не перевыкладывает бинарники — только скрипт установки и настройки.</p>
+
+  <footer>Unreal Tournament © Epic Games. Патч — OldUnreal.</footer>
+</main>
+</body>
+</html>
