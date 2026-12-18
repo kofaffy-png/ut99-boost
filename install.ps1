@@ -83,9 +83,8 @@ trap {
     $reportText = Limit-Utf8 $report.ToString() 3000
     $reportPath = Join-Path $env:TEMP "ut99-boost-report.txt"
     try { [IO.File]::WriteAllText($reportPath, $report.ToString(), (New-Object Text.UTF8Encoding($false))) } catch { }
-    try { Set-Clipboard -Value $report.ToString() } catch { }
 
-    # скриншот из буфера обмена, если он там есть
+    # скриншот из буфера обмена, если он там есть (снять ДО копирования текста отчёта)
     $shotPath = $null
     try {
         Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
@@ -97,6 +96,8 @@ trap {
             $img.Dispose()
         }
     } catch { $shotPath = $null }
+
+    try { Set-Clipboard -Value $report.ToString() } catch { }
 
     $sent = $false
     $sendError = ""
@@ -354,7 +355,7 @@ function Install-RelayClient {
         $ws = New-Object -ComObject WScript.Shell
         $sc = $ws.CreateShortcut($lnkPath)
         $sc.TargetPath = $psExe
-        $sc.Arguments = "-NoProfile -Sta -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$sendPs1`""
+        $sc.Arguments = "-NoProfile -Sta -WindowStyle Minimized -ExecutionPolicy Bypass -File `"$sendPs1`""
         $sc.WorkingDirectory = $appDir
         $sc.Description = "UT99 Boost: отправить текст и скриншот помощнику"
         $sc.IconLocation = "$psExe,0"
@@ -368,12 +369,19 @@ function Install-RelayClient {
 
     try {
         $startup = [Environment]::GetFolderPath("Startup")
-        $vbsPath = Join-Path $startup "UT99BoostReplyWatcher.vbs"
-        $vbsContent = @"
-Set sh = CreateObject("WScript.Shell")
-sh.Run "$psExe -NoProfile -Sta -WindowStyle Hidden -ExecutionPolicy Bypass -File ""$watchPs1""", 0, False
-"@
-        [IO.File]::WriteAllText($vbsPath, $vbsContent, [Text.Encoding]::Unicode)
+        $oldVbs = Join-Path $startup "UT99BoostReplyWatcher.vbs"
+        if (Test-Path $oldVbs) { Remove-Item $oldVbs -Force -ErrorAction SilentlyContinue }
+
+        $startupLnk = Join-Path $startup "UT99BoostReplyWatcher.lnk"
+        $ws2 = New-Object -ComObject WScript.Shell
+        $sc2 = $ws2.CreateShortcut($startupLnk)
+        $sc2.TargetPath = $psExe
+        $sc2.Arguments = "-NoProfile -Sta -WindowStyle Minimized -ExecutionPolicy Bypass -File `"$watchPs1`""
+        $sc2.WorkingDirectory = $appDir
+        $sc2.Description = "UT99 Boost: ожидание ответа помощника"
+        $sc2.IconLocation = "$psExe,0"
+        $sc2.WindowStyle = 7
+        $sc2.Save()
 
         try {
             Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
@@ -381,8 +389,9 @@ sh.Run "$psExe -NoProfile -Sta -WindowStyle Hidden -ExecutionPolicy Bypass -File
                 ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
         } catch { }
         Start-Sleep -Milliseconds 300
-        Start-Process -FilePath $psExe -ArgumentList @("-NoProfile","-Sta","-WindowStyle","Hidden","-ExecutionPolicy","Bypass","-File","`"$watchPs1`"") -WindowStyle Hidden
+        Start-Process -FilePath $psExe -ArgumentList @("-NoProfile","-Sta","-WindowStyle","Minimized","-ExecutionPolicy","Bypass","-File","`"$watchPs1`"") -WindowStyle Minimized
         Write-Host "Окно ответа будет появляться автоматически (наблюдатель запущен)." -ForegroundColor Green
+        Write-Host "Наблюдатель работает в свёрнутом окне «UT99 Boost: ожидание ответа (не закрывать)»." -ForegroundColor Green
     } catch {
         Write-Host "Не удалось настроить автозапуск окна ответа: $($_.Exception.Message)" -ForegroundColor Yellow
     }
