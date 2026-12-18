@@ -558,7 +558,7 @@ Write-Host ""
 Write-Host "Связь с помощником:" -ForegroundColor Yellow
 Write-Host "  - Ярлык на рабочем столе «Отправить в чат UT99 Boost» (горячая клавиша Ctrl+Alt+U)."
 Write-Host "  - Текст из буфера подставится сам; скриншот из буфера прикрепится сам (или кнопка «Снять экран»)."
-Write-Host "  - Ответ придёт отдельным окном «UT99 Boost — ответ»."
+Write-Host "  - Ответ придёт отдельным окном «UT99 Boost — ответ» и сам скопируется в буфер обмена."
 Write-Host ""
 Write-Host "Если FPS всё ещё низкий:" -ForegroundColor Yellow
 Write-Host "  1. Options -> Preferences -> Video -> Renderer: попробуй XOpenGL или SoftDrv."
