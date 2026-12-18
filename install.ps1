@@ -47,6 +47,45 @@ $PatchSize   = 111386372
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
+$ReportUrl = "https://github.com/kofaffy-png/ut99-boost/issues/new?template=bug_report.md&labels=report"
+
+trap {
+    $err = $_
+    $report = New-Object System.Text.StringBuilder
+    [void]$report.AppendLine("UT99 Boost - report")
+    [void]$report.AppendLine("Date: " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss"))
+    [void]$report.AppendLine("OS: " + [Environment]::OSVersion.VersionString)
+    [void]$report.AppendLine("PowerShell: " + $PSVersionTable.PSVersion.ToString())
+    try {
+        $gpu = (Get-CimInstance Win32_VideoController -ErrorAction Stop | ForEach-Object { $_.Name }) -join "; "
+        [void]$report.AppendLine("Video: " + $gpu)
+    } catch { }
+    if ($GamePath) { [void]$report.AppendLine("GamePath: " + $GamePath) }
+    [void]$report.AppendLine("")
+    [void]$report.AppendLine("Error: " + $err.Exception.Message)
+    [void]$report.AppendLine("At: " + $err.InvocationInfo.PositionMessage)
+    [void]$report.AppendLine("")
+    [void]$report.AppendLine("Stack:")
+    [void]$report.AppendLine($err.ScriptStackTrace)
+    $reportText = $report.ToString()
+    $reportPath = Join-Path $env:TEMP "ut99-boost-report.txt"
+    try { [IO.File]::WriteAllText($reportPath, $reportText, (New-Object Text.UTF8Encoding($false))) } catch { }
+    try { Set-Clipboard -Value $reportText } catch { }
+
+    Write-Host ""
+    Write-Host "ОШИБКА: $($err.Exception.Message)" -ForegroundColor Red
+    Write-Host ""
+    Write-Host "Отчёт сохранён: $reportPath"
+    Write-Host "Текст отчёта скопирован в буфер обмена (Ctrl+V вставит его)."
+    Write-Host "Как прислать: открой $ReportUrl"
+    Write-Host "Вставь отчёт в поле 'Лог', перетащи скриншот и нажми Submit new issue."
+    Write-Host ""
+    if ([Environment]::UserInteractive) {
+        try { Read-Host "Нажми Enter, чтобы закрыть" | Out-Null } catch { }
+    }
+    exit 1
+}
+
 function Write-Step([string]$Text) {
     Write-Host ""
     Write-Host "==> $Text" -ForegroundColor Cyan
@@ -249,8 +288,8 @@ if (-not (Test-Writable $systemDir)) {
             "-File", "`"$PSCommandPath`"",
             "-GamePath", "`"$GamePath`""
         )
-        Start-Process -FilePath "powershell.exe" -Verb RunAs -ArgumentList $arguments
-        exit
+        $elevated = Start-Process -FilePath "powershell.exe" -Verb RunAs -ArgumentList $arguments -PassThru -Wait
+        exit $elevated.ExitCode
     }
     throw "Нет прав на запись в '$systemDir'. Запусти скрипт от имени администратора."
 }
