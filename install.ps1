@@ -381,7 +381,7 @@ sh.Run "$psExe -NoProfile -Sta -WindowStyle Hidden -ExecutionPolicy Bypass -File
                 ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
         } catch { }
         Start-Sleep -Milliseconds 300
-        Start-Process -FilePath "wscript.exe" -ArgumentList "`"$vbsPath`"" -WindowStyle Hidden
+        Start-Process -FilePath $psExe -ArgumentList @("-NoProfile","-Sta","-WindowStyle","Hidden","-ExecutionPolicy","Bypass","-File","`"$watchPs1`"") -WindowStyle Hidden
         Write-Host "Окно ответа будет появляться автоматически (наблюдатель запущен)." -ForegroundColor Green
     } catch {
         Write-Host "Не удалось настроить автозапуск окна ответа: $($_.Exception.Message)" -ForegroundColor Yellow
