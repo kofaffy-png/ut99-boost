@@ -36,6 +36,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://kofaffy-png.
 - Отключи сглаживание и динамические тени.
 - Закрой браузер и фоновые программы.
 
+## Если что-то пошло не так
+
+При ошибке скрипт:
+- сохраняет отчёт в `%TEMP%\ut99-boost-report.txt`;
+- копирует текст отчёта в буфер обмена;
+- показывает ссылку на создание issue.
+
+`run.cmd` при ошибке сам открывает страницу создания issue в браузере: вставь отчёт (`Ctrl+V`), перетащи скриншот и нажми **Submit new issue**.
+
+Ссылка: https://github.com/kofaffy-png/ut99-boost/issues/new?template=bug_report.md&labels=report
+
+Issue публичное — не вставляй туда пароли и личные данные.
+
 ## Откат
 
 Перед изменением конфига создаётся копия `UnrealTournament.ini.bak-ГГГГММДД-ЧЧММСС` в папке `System`. Верни её на место, чтобы отменить настройки.
