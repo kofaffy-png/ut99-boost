@@ -73,6 +73,19 @@
   </div>
 
   <div class="card">
+    <h2>Если что-то пошло не так</h2>
+    <p>При ошибке скрипт копирует отчёт в буфер обмена и сохраняет его в <code>%TEMP%\ut99-boost-report.txt</code>. А <code>run.cmd</code> сам открывает страницу создания issue.</p>
+    <p><a class="btn" href="https://github.com/kofaffy-png/ut99-boost/issues/new?template=bug_report.md&amp;labels=report" target="_blank" rel="noopener">Прислать скриншот и лог</a></p>
+    <ol>
+      <li>Нажми кнопку выше (или запусти <code>run.cmd</code> — при ошибке страница откроется сама).</li>
+      <li>В поле <b>«Лог / отчёт»</b> нажми <code>Ctrl+V</code> — текст отчёта уже в буфере.</li>
+      <li>Перетащи скриншот экрана в поле <b>«Скриншот»</b>.</li>
+      <li>Нажми <b>Submit new issue</b>.</li>
+    </ol>
+    <p class="note">Issue публичное — не вставляй туда пароли и личные данные.</p>
+  </div>
+
+  <div class="card">
     <h2>Одна команда</h2>
     <pre>powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://kofaffy-png.github.io/ut99-boost/install.ps1 -OutFile $env:TEMP\ut99-boost.ps1; & $env:TEMP\ut99-boost.ps1"</pre>
     <p class="note">Страница: <a href="https://kofaffy-png.github.io/ut99-boost/" style="color:#ffb08a">kofaffy-png.github.io/ut99-boost</a> · Репозиторий: <a href="https://github.com/kofaffy-png/ut99-boost" style="color:#ffb08a">github.com/kofaffy-png/ut99-boost</a></p>
