@@ -5,6 +5,8 @@
     [int]$IntervalSec = 4
 )
 
+try { $Host.UI.RawUI.WindowTitle = "UT99 Boost: ожидание ответа (не закрывать)" } catch { }
+
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
