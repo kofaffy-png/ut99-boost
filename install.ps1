@@ -45,25 +45,9 @@ $PatchUrl    = "https://github.com/OldUnreal/UnrealTournamentPatches/releases/do
 $PatchSha256 = "668e09a9bb21ef095e6ed564978ecef4231ac8b6e59a657d25f15586d6a1f8ac"
 $PatchSize   = 111386372
 
-$RelayBase    = "https://ntfy.sh"
-$RequestTopic = "ut99boost-req-bfcd045001174547a1a4"
-$HelperBaseUrl = "https://kofaffy-png.github.io/ut99-boost"
-
-function Limit-Utf8([string]$s, [int]$maxBytes = 3800) {
-    $suffix = "`n... (обрезано)"
-    $bytes = [Text.Encoding]::UTF8.GetBytes($s)
-    if ($bytes.Length -le $maxBytes) { return $s }
-    $limit = $maxBytes - [Text.Encoding]::UTF8.GetByteCount($suffix)
-    if ($limit -lt 0) { $limit = 0 }
-    $cut = $limit
-    while ($cut -gt 0 -and $cut -lt $bytes.Length -and ($bytes[$cut] -band 0xC0) -eq 0x80) { $cut-- }
-    return [Text.Encoding]::UTF8.GetString($bytes, 0, $cut) + $suffix
-}
-
 trap {
     $err = $_
     $report = New-Object System.Text.StringBuilder
-    [void]$report.AppendLine("[UT99Boost]")
     [void]$report.AppendLine("UT99 Boost - ошибка установки")
     [void]$report.AppendLine("Время: " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss"))
     [void]$report.AppendLine("ПК: " + $env:COMPUTERNAME)
@@ -80,68 +64,14 @@ trap {
     [void]$report.AppendLine("")
     [void]$report.AppendLine("Стек:")
     [void]$report.AppendLine($err.ScriptStackTrace)
-    $reportText = Limit-Utf8 $report.ToString() 3000
     $reportPath = Join-Path $env:TEMP "ut99-boost-report.txt"
     try { [IO.File]::WriteAllText($reportPath, $report.ToString(), (New-Object Text.UTF8Encoding($false))) } catch { }
-
-    # скриншот из буфера обмена, если он там есть (снять ДО копирования текста отчёта)
-    $shotPath = $null
-    try {
-        Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
-        Add-Type -AssemblyName System.Drawing -ErrorAction SilentlyContinue
-        $img = [System.Windows.Forms.Clipboard]::GetImage()
-        if ($img) {
-            $shotPath = Join-Path $env:TEMP ("ut99boost-errshot-" + [guid]::NewGuid().ToString("N") + ".png")
-            $img.Save($shotPath, [System.Drawing.Imaging.ImageFormat]::Png)
-            $img.Dispose()
-        }
-    } catch { $shotPath = $null }
-
-    try { Set-Clipboard -Value $report.ToString() } catch { }
-
-    $sent = $false
-    $sendError = ""
-    try {
-        $full = $reportText
-        if ($shotPath -and (Test-Path $shotPath)) {
-            try {
-                $fi = Get-Item $shotPath
-                $respShot = Invoke-WebRequest -Method Put -Uri "$RelayBase/$RequestTopic" -InFile $fi.FullName -ContentType "image/png" -Headers @{
-                    "Filename" = "error-screenshot.png"
-                    "Title" = "UT99Boost-attach"
-                    "Message" = "install error screenshot"
-                    "Priority" = "2"
-                } -UseBasicParsing -TimeoutSec 60
-                $rawShot = if ($respShot.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($respShot.Content) } else { [string]$respShot.Content }
-                $jShot = $rawShot | ConvertFrom-Json
-                if ($jShot.attachment -and $jShot.attachment.url) { $full += "`r`nScreenshot: " + $jShot.attachment.url }
-            } catch { $full += "`r`nScreenshot: upload failed - " + $_.Exception.Message }
-        }
-        $full = Limit-Utf8 $full 3900
-        $bytes = [Text.Encoding]::UTF8.GetBytes($full)
-        Invoke-WebRequest -Method Post -Uri "$RelayBase/$RequestTopic" -Body $bytes -ContentType "text/plain; charset=utf-8" -Headers @{
-            "Title" = "UT99 Boost"
-            "Priority" = "4"
-            "Tags" = "warning"
-        } -UseBasicParsing -TimeoutSec 30 | Out-Null
-        $sent = $true
-    } catch {
-        $sendError = $_.Exception.Message
-    } finally {
-        if ($shotPath) { try { Remove-Item $shotPath -Force -ErrorAction SilentlyContinue } catch { } }
-    }
 
     Write-Host ""
     Write-Host "ОШИБКА: $($err.Exception.Message)" -ForegroundColor Red
     Write-Host ""
     Write-Host "Отчёт сохранён: $reportPath"
-    Write-Host "Текст отчёта скопирован в буфер обмена."
-    if ($sent) {
-        Write-Host "Отчёт автоматически отправлен помощнику. Ответ появится в отдельном окне «UT99 Boost — ответ»." -ForegroundColor Green
-    } else {
-        Write-Host "Не удалось отправить отчёт автоматически: $sendError" -ForegroundColor Yellow
-        Write-Host "Проверь интернет и отправь вручную через ярлык «Отправить в чат UT99 Boost»."
-    }
+    Write-Host "Если установить не получается — покажи этот файл или пришли его скриншот."
     Write-Host ""
     if (-not $env:UT99BOOST_RUNCMD -and [Environment]::UserInteractive) {
         try { Read-Host "Нажми Enter, чтобы закрыть" | Out-Null } catch { }
@@ -319,88 +249,6 @@ function Set-IniValue {
     return $found
 }
 
-function Install-RelayClient {
-    Write-Step "Настройка связи с помощником"
-    $appDir = Join-Path $env:LOCALAPPDATA "ut99boost"
-    if (-not (Test-Path $appDir)) { New-Item -ItemType Directory -Force -Path $appDir | Out-Null }
-
-    $helperFiles = @("send.ps1", "watch-replies.ps1")
-    foreach ($hf in $helperFiles) {
-        $dest = Join-Path $appDir $hf
-        $ok = $false
-        $localSrc = Join-Path $PSScriptRoot $hf
-        if (Test-Path $localSrc) {
-            try { Copy-Item $localSrc $dest -Force; $ok = $true } catch { $ok = $false }
-        }
-        if (-not $ok) {
-            for ($attempt = 1; $attempt -le 3 -and -not $ok; $attempt++) {
-                try {
-                    Invoke-WebRequest -Uri "$HelperBaseUrl/$hf" -OutFile $dest -UseBasicParsing -TimeoutSec 30
-                    if ((Test-Path $dest) -and ((Get-Item $dest).Length -gt 1000)) { $ok = $true }
-                } catch {
-                    Start-Sleep -Seconds 1
-                }
-            }
-        }
-        if (-not $ok) { throw "Не удалось получить $hf с $HelperBaseUrl" }
-    }
-
-    $psExe = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
-    $sendPs1 = Join-Path $appDir "send.ps1"
-    $watchPs1 = Join-Path $appDir "watch-replies.ps1"
-
-    try {
-        $desktop = [Environment]::GetFolderPath("Desktop")
-        $lnkPath = Join-Path $desktop "Отправить в чат UT99 Boost.lnk"
-        $ws = New-Object -ComObject WScript.Shell
-        $sc = $ws.CreateShortcut($lnkPath)
-        $sc.TargetPath = $psExe
-        $sc.Arguments = "-NoProfile -Sta -WindowStyle Minimized -ExecutionPolicy Bypass -File `"$sendPs1`""
-        $sc.WorkingDirectory = $appDir
-        $sc.Description = "UT99 Boost: отправить текст и скриншот помощнику"
-        $sc.IconLocation = "$psExe,0"
-        $sc.WindowStyle = 7
-        try { $sc.Hotkey = "CTRL+ALT+U" } catch { }
-        $sc.Save()
-        Write-Host "Ярлык на рабочем столе: «Отправить в чат UT99 Boost» (Ctrl+Alt+U)." -ForegroundColor Green
-    } catch {
-        Write-Host "Не удалось создать ярлык: $($_.Exception.Message)" -ForegroundColor Yellow
-    }
-
-    try {
-        $startup = [Environment]::GetFolderPath("Startup")
-        $oldVbs = Join-Path $startup "UT99BoostReplyWatcher.vbs"
-        if (Test-Path $oldVbs) { Remove-Item $oldVbs -Force -ErrorAction SilentlyContinue }
-
-        $startupLnk = Join-Path $startup "UT99BoostReplyWatcher.lnk"
-        $ws2 = New-Object -ComObject WScript.Shell
-        $sc2 = $ws2.CreateShortcut($startupLnk)
-        $sc2.TargetPath = $psExe
-        $sc2.Arguments = "-NoProfile -Sta -WindowStyle Minimized -ExecutionPolicy Bypass -File `"$watchPs1`""
-        $sc2.WorkingDirectory = $appDir
-        $sc2.Description = "UT99 Boost: ожидание ответа помощника"
-        $sc2.IconLocation = "$psExe,0"
-        $sc2.WindowStyle = 7
-        $sc2.Save()
-
-        try {
-            Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
-                Where-Object { $_.CommandLine -and $_.CommandLine -match 'watch-replies\.ps1' } |
-                ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-        } catch { }
-        Start-Sleep -Milliseconds 300
-        Start-Process -FilePath $psExe -ArgumentList @("-NoProfile","-Sta","-WindowStyle","Minimized","-ExecutionPolicy","Bypass","-File","`"$watchPs1`"") -WindowStyle Minimized
-        Write-Host "Окно ответа будет появляться автоматически (наблюдатель запущен)." -ForegroundColor Green
-        Write-Host "Наблюдатель работает в свёрнутом окне «UT99 Boost: ожидание ответа (не закрывать)»." -ForegroundColor Green
-    } catch {
-        Write-Host "Не удалось настроить автозапуск окна ответа: $($_.Exception.Message)" -ForegroundColor Yellow
-    }
-}
-
-# --- 0. Клиент связи (ставим сразу, чтобы работал даже при ошибке) ----------
-
-Install-RelayClient
-
 # --- 1. Поиск игры ---------------------------------------------------------
 
 Write-Step "Поиск Unreal Tournament"
@@ -554,11 +402,6 @@ if (-not $SkipIniTweak) {
 
 Write-Step "Готово"
 Write-Host "Запуск: $exePath" -ForegroundColor Green
-Write-Host ""
-Write-Host "Связь с помощником:" -ForegroundColor Yellow
-Write-Host "  - Ярлык на рабочем столе «Отправить в чат UT99 Boost» (горячая клавиша Ctrl+Alt+U)."
-Write-Host "  - Текст из буфера подставится сам; скриншот из буфера прикрепится сам (или кнопка «Снять экран»)."
-Write-Host "  - Ответ придёт отдельным окном «UT99 Boost — ответ» и сам скопируется в буфер обмена."
 Write-Host ""
 Write-Host "Если FPS всё ещё низкий:" -ForegroundColor Yellow
 Write-Host "  1. Options -> Preferences -> Video -> Renderer: попробуй XOpenGL или SoftDrv."
