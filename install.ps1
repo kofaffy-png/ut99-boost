@@ -12,6 +12,8 @@
       5. Делает резервную копию заменяемых файлов и UnrealTournament.ini.
       6. Распаковывает патч поверх игры.
       7. Выставляет рендерер и разрешение под слабое железо.
+      8. Выдаёт обычному пользователю права на запись в папку игры
+         (нужно мастеру первого запуска и сохранению настроек).
 
 .PARAMETER GamePath
     Путь к папке Unreal Tournament. Если не указан - ищется автоматически.
@@ -117,6 +119,16 @@ function Test-Writable([string]$Path) {
     catch {
         return $false
     }
+}
+
+function Grant-GameWriteAccess([string]$GamePath) {
+    # Игра и мастер первого запуска пишут конфиг, логи и тестовый Detected.log
+    # прямо в папку игры. В Program Files у обычного пользователя там только чтение:
+    # без этого мастер 75 секунд ждёт файл и Windows пишет "Не отвечает".
+    $icacls = Join-Path $env:SystemRoot "System32\icacls.exe"
+    if (-not (Test-Path $icacls)) { return $false }
+    & $icacls $GamePath /grant "*S-1-5-32-545:(OI)(CI)M" /T /C /Q | Out-Null
+    return ($LASTEXITCODE -eq 0)
 }
 
 function Find-UtPath {
@@ -321,7 +333,7 @@ if (Get-Process -Name "UnrealTournament" -ErrorAction SilentlyContinue) {
 # --- 2. Права на запись / UAC ----------------------------------------------
 
 $systemDir = Join-Path $GamePath "System"
-if (-not (Test-Writable $systemDir)) {
+if (-not (Test-Writable $systemDir) -or -not (Test-Writable $GamePath)) {
     if (-not (Test-Admin)) {
         Write-Host "Нужны права администратора, перезапускаю с повышением (подтверди UAC)..." -ForegroundColor Yellow
         $arguments = @(
@@ -493,7 +505,18 @@ if (-not $SkipIniTweak) {
     }
 }
 
-# --- 7. Итог ---------------------------------------------------------------
+# --- 7. Права на запись для игры -------------------------------------------
+
+Write-Step "Права на запись для игры"
+if (Grant-GameWriteAccess $GamePath) {
+    Write-Host "Готово: обычный пользователь может писать в папку игры (конфиг, сохранения, мастер запуска)." -ForegroundColor Green
+}
+else {
+    Write-Host "Не удалось выдать права на запись в папку игры." -ForegroundColor Yellow
+    Write-Host "Если мастер первого запуска зависнет на 'Detecting 3D video devices' — подожди ~1.5 минуты или запусти игру от администратора." -ForegroundColor Yellow
+}
+
+# --- 8. Итог ---------------------------------------------------------------
 
 Write-Step "Готово"
 Write-Host "Запуск: $exePath" -ForegroundColor Green
