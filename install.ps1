@@ -44,6 +44,7 @@ $PatchTag    = "v469f-rc7"
 $PatchUrl    = "https://github.com/OldUnreal/UnrealTournamentPatches/releases/download/$PatchTag/OldUnreal-UTPatch469f-Windows-x86.zip"
 $PatchSha256 = "668e09a9bb21ef095e6ed564978ecef4231ac8b6e59a657d25f15586d6a1f8ac"
 $PatchSize   = 111386372
+$script:CurrentStep = "Запуск"
 
 trap {
     $err = $_
@@ -53,6 +54,7 @@ trap {
     [void]$report.AppendLine("ПК: " + $env:COMPUTERNAME)
     [void]$report.AppendLine("ОС: " + [Environment]::OSVersion.VersionString)
     [void]$report.AppendLine("PowerShell: " + $PSVersionTable.PSVersion.ToString())
+    if ($script:CurrentStep) { [void]$report.AppendLine("Шаг: " + $script:CurrentStep) }
     try {
         $gpu = (Get-CimInstance Win32_VideoController -ErrorAction Stop | ForEach-Object { $_.Name }) -join "; "
         [void]$report.AppendLine("Видео: " + $gpu)
@@ -82,8 +84,21 @@ trap {
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 function Write-Step([string]$Text) {
+    $script:CurrentStep = $Text
     Write-Host ""
     Write-Host "==> $Text" -ForegroundColor Cyan
+}
+
+function Test-UtPatched([string]$GamePath) {
+    $sysDir = Join-Path $GamePath "System"
+    $exe = Join-Path $sysDir "UnrealTournament.exe"
+    if (-not (Test-Path $exe)) { return $false }
+    # У exe UT99 нет ресурса версии (FileVersion пустой и до, и после патча),
+    # поэтому определяем 469 по файлам, которые появляются только с патчем.
+    foreach ($marker in @("D3D9Drv.dll", "D3D11Drv.dll", "XOpenGLDrv.dll")) {
+        if (-not (Test-Path (Join-Path $sysDir $marker))) { return $false }
+    }
+    return ((Get-Item $exe).Length -gt 500000)
 }
 
 function Test-Admin {
@@ -123,6 +138,8 @@ function Find-UtPath {
     }
 
     $candidates = @(
+        "C:\Program Files (x86)\R.G. Virtus\Unreal",
+        "C:\Program Files\R.G. Virtus\Unreal",
         "C:\UnrealTournament",
         "C:\Program Files (x86)\UnrealTournament",
         "C:\Program Files\UnrealTournament",
@@ -152,12 +169,23 @@ function Find-UtPath {
 }
 
 function Get-FileWithProgress([string]$Url, [string]$OutFile) {
+    $done = $false
     try {
         Start-BitsTransfer -Source $Url -Destination $OutFile -Description "Скачивание патча UT99" -ErrorAction Stop
+        if ((Test-Path $OutFile) -and ((Get-Item $OutFile).Length -gt 0)) { $done = $true }
     }
     catch {
-        Write-Host "BITS недоступен, качаю напрямую..." -ForegroundColor Yellow
-        Invoke-WebRequest -Uri $Url -OutFile $OutFile -UseBasicParsing
+        Write-Host "BITS недоступен ($($_.Exception.Message)), качаю напрямую..." -ForegroundColor Yellow
+    }
+    if (-not $done) {
+        $oldProgress = $ProgressPreference
+        $ProgressPreference = "SilentlyContinue"
+        try {
+            Invoke-WebRequest -Uri $Url -OutFile $OutFile -UseBasicParsing -TimeoutSec 600
+        }
+        finally {
+            $ProgressPreference = $oldProgress
+        }
     }
 }
 
@@ -220,6 +248,7 @@ function Set-IniValue {
     $lines = $text -split "`r?`n"
     $inSection = $false
     $found = $false
+    $sectionFound = $false
     $result = New-Object System.Collections.Generic.List[string]
 
     foreach ($line in $lines) {
@@ -230,6 +259,7 @@ function Set-IniValue {
                 $found = $true
             }
             $inSection = ($matches[1] -eq $Section)
+            if ($inSection) { $sectionFound = $true }
             $result.Add($line)
             continue
         }
@@ -242,6 +272,13 @@ function Set-IniValue {
     }
 
     if ($inSection -and -not $found) {
+        $result.Add("$Key=$Value")
+        $found = $true
+    }
+
+    if (-not $sectionFound) {
+        if ($result.Count -gt 0 -and $result[$result.Count - 1].Trim() -ne "") { $result.Add("") }
+        $result.Add("[$Section]")
         $result.Add("$Key=$Value")
         $found = $true
     }
@@ -268,7 +305,7 @@ if ($GamePath) {
 
 if (-not $GamePath) {
     Write-Host "Автоматически найти игру не удалось." -ForegroundColor Yellow
-    $GamePath = (Read-Host "Введи путь к папке Unreal Tournament").Trim().TrimEnd('\')
+    $GamePath = (Read-Host "Введи путь к папке Unreal Tournament").Trim().Trim('"').TrimEnd('\')
 }
 
 $exePath = Join-Path $GamePath "System\UnrealTournament.exe"
@@ -276,6 +313,10 @@ if (-not (Test-Path $exePath)) {
     throw "В папке '$GamePath' нет System\UnrealTournament.exe. Проверь путь."
 }
 Write-Host "Игра найдена: $GamePath" -ForegroundColor Green
+
+if (Get-Process -Name "UnrealTournament" -ErrorAction SilentlyContinue) {
+    throw "Unreal Tournament уже запущен. Закрой игру и запусти установку снова."
+}
 
 # --- 2. Права на запись / UAC ----------------------------------------------
 
@@ -297,26 +338,68 @@ if (-not (Test-Writable $systemDir)) {
 
 # --- 3. Загрузка архива патча ----------------------------------------------
 
-$version = (Get-Item $exePath).VersionInfo.FileVersion
-Write-Host "Текущая версия: $version"
-
-$alreadyPatched = ($version -match '469')
+$alreadyPatched = Test-UtPatched $GamePath
+if ($alreadyPatched) {
+    Write-Host "Патч OldUnreal 469 уже установлен — распаковка не нужна." -ForegroundColor Green
+}
+else {
+    Write-Host "Патч OldUnreal не установлен (оригинальная версия игры)."
+}
 $zipFile = $PatchZip
 
 if (-not $alreadyPatched -and -not $zipFile) {
     Write-Step "Загрузка патча OldUnreal $PatchTag (около 110 МБ)"
     $zipFile = Join-Path $env:TEMP "OldUnreal-UTPatch469f-Windows-x86.zip"
 
+    $valid = $false
     if ((Test-Path $zipFile) -and ((Get-Item $zipFile).Length -eq $PatchSize)) {
-        Write-Host "Архив уже скачан."
+        $valid = ((Get-FileHash -Path $zipFile -Algorithm SHA256).Hash.ToLower() -eq $PatchSha256)
+        if ($valid) {
+            Write-Host "Архив уже скачан." -ForegroundColor Green
+        }
+        else {
+            Write-Host "Скачанный ранее архив повреждён, качаю заново..." -ForegroundColor Yellow
+            Remove-Item $zipFile -Force -ErrorAction SilentlyContinue
+        }
     }
-    else {
-        Get-FileWithProgress -Url $PatchUrl -OutFile $zipFile
+
+    if (-not $valid) {
+        $lastErr = ""
+        for ($attempt = 1; $attempt -le 3 -and -not $valid; $attempt++) {
+            try {
+                if (Test-Path $zipFile) { Remove-Item $zipFile -Force -ErrorAction SilentlyContinue }
+                Get-FileWithProgress -Url $PatchUrl -OutFile $zipFile
+                if (Test-Path $zipFile) {
+                    $valid = ((Get-FileHash -Path $zipFile -Algorithm SHA256).Hash.ToLower() -eq $PatchSha256)
+                    if (-not $valid) { $lastErr = "контрольная сумма не совпала" }
+                }
+                else {
+                    $lastErr = "файл не скачался"
+                }
+            }
+            catch {
+                $lastErr = $_.Exception.Message
+            }
+            if (-not $valid) {
+                Remove-Item $zipFile -Force -ErrorAction SilentlyContinue
+                if ($attempt -lt 3) {
+                    Write-Host "Попытка $attempt не удалась ($lastErr), пробую ещё раз..." -ForegroundColor Yellow
+                    Start-Sleep -Seconds 2
+                }
+            }
+        }
+        if (-not $valid) {
+            throw "Не удалось скачать патч: $lastErr. Проверь интернет и попробуй снова."
+        }
+        Write-Host "Архив скачан." -ForegroundColor Green
     }
 }
 
 if (-not $alreadyPatched) {
     Write-Step "Проверка SHA-256"
+    if (-not $zipFile -or -not (Test-Path $zipFile)) {
+        throw "Архив патча не найден: $zipFile"
+    }
     $hash = (Get-FileHash -Path $zipFile -Algorithm SHA256).Hash.ToLower()
     if ($hash -ne $PatchSha256) {
         throw "Контрольная сумма не совпала. Файл повреждён или подменён. Установка остановлена."
@@ -343,10 +426,7 @@ if (-not $alreadyPatched) {
 
     Write-Step "Установка патча (распаковка поверх игры)"
     Expand-Patch -ZipPath $zipFile -GamePath $GamePath
-    Write-Host "Патч установлен." -ForegroundColor Green
-
-    $version = (Get-Item $exePath).VersionInfo.FileVersion
-    Write-Host "Новая версия: $version"
+    Write-Host "Патч 469f установлен." -ForegroundColor Green
 }
 
 # --- 6. Настройки рендера --------------------------------------------------
@@ -359,8 +439,15 @@ if (-not $SkipIniTweak) {
         Write-Host "UnrealTournament.ini не найден, настройки пропущены." -ForegroundColor Yellow
     }
     else {
-        $gpu = (Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object -First 1).Name
-        $isBasicDisplay = ($gpu -match 'Basic Display|Standard VGA|Remote Display')
+        $gpuList = @()
+        try {
+            $gpuList = @(Get-CimInstance Win32_VideoController -ErrorAction Stop | ForEach-Object { [string]$_.Name } | Where-Object { $_ })
+        }
+        catch { }
+        $gpu = ($gpuList -join "; ")
+        if (-not $gpu) { $gpu = "не определён" }
+        $basicPattern = 'Basic Display|Basic Render|Standard VGA|Remote Display|Базовый видеоадаптер|Базовый дисплей|Стандартный VGA|Удал[её]нный рабочий стол'
+        $isBasicDisplay = ($gpuList.Count -gt 0) -and (@($gpuList | Where-Object { $_ -notmatch $basicPattern }).Count -eq 0)
 
         $renderers = @(
             @{ Dll = "D3D9Drv.dll";   Device = "D3D9Drv.D3D9RenderDevice";       Width = 1024; Height = 768 },
@@ -385,16 +472,18 @@ if (-not $SkipIniTweak) {
 
         if ($chosen) {
             Set-IniValue -Path $iniPath -Section "Engine.Engine" -Key "GameRenderDevice" -Value $chosen.Device | Out-Null
-            foreach ($client in @("WinDrv.WindowsClient", "SDL2Drv.SDL2Client")) {
+            foreach ($client in @("WinDrv.WindowsClient")) {
                 Set-IniValue -Path $iniPath -Section $client -Key "FullscreenViewportX" -Value "$($chosen.Width)" | Out-Null
                 Set-IniValue -Path $iniPath -Section $client -Key "FullscreenViewportY" -Value "$($chosen.Height)" | Out-Null
                 Set-IniValue -Path $iniPath -Section $client -Key "FullscreenColorBits" -Value "32" | Out-Null
                 Set-IniValue -Path $iniPath -Section $client -Key "StartupFullscreen" -Value "True" | Out-Null
             }
-            foreach ($section in @("D3D9Drv.D3D9RenderDevice", "XOpenGLDrv.XOpenGLRenderDevice", "OpenGLDrv.OpenGLRenderDevice")) {
-                Set-IniValue -Path $iniPath -Section $section -Key "UseVSync" -Value "False" | Out-Null
-                Set-IniValue -Path $iniPath -Section $section -Key "SwapInterval" -Value "0" | Out-Null
-                Set-IniValue -Path $iniPath -Section $section -Key "ReduceMouseLag" -Value "True" | Out-Null
+            if ($chosen.Dll -eq "D3D9Drv.dll") {
+                Set-IniValue -Path $iniPath -Section "D3D9Drv.D3D9RenderDevice" -Key "SwapInterval" -Value "0" | Out-Null
+            }
+            elseif ($chosen.Dll -eq "XOpenGLDrv.dll") {
+                Set-IniValue -Path $iniPath -Section "XOpenGLDrv.XOpenGLRenderDevice" -Key "UseVSync" -Value "Off" | Out-Null
+                Set-IniValue -Path $iniPath -Section "XOpenGLDrv.XOpenGLRenderDevice" -Key "SwapInterval" -Value "0" | Out-Null
             }
             Write-Host "Рендерер: $($chosen.Device), $($chosen.Width)x$($chosen.Height), vsync off." -ForegroundColor Green
         }
@@ -408,6 +497,9 @@ if (-not $SkipIniTweak) {
 
 Write-Step "Готово"
 Write-Host "Запуск: $exePath" -ForegroundColor Green
+Write-Host ""
+Write-Host "Первый запуск после патча:" -ForegroundColor Yellow
+Write-Host "  появится окно Unreal Tournament First-Time Configuration — нажимай Next >, в конце Run!."
 Write-Host ""
 Write-Host "Если FPS всё ещё низкий:" -ForegroundColor Yellow
 Write-Host "  1. Options -> Preferences -> Video -> Renderer: попробуй XOpenGL или SoftDrv."
