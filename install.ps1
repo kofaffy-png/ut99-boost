@@ -103,6 +103,24 @@ function Test-UtPatched([string]$GamePath) {
     return ((Get-Item $exe).Length -gt 500000)
 }
 
+function Test-RussianLegacyLocalization([string]$GamePath) {
+    # Старые русские сборки (R.G. Virtus и подобные) держат перевод в System\*.int
+    # в cp1251. Патч 469f кладёт локализации в SystemLocalized\* и при Language=int
+    # показывает английское меню. Ищем русские слова в старых файлах перевода.
+    foreach ($name in @("Engine.int", "Botpack.int")) {
+        $file = Join-Path $GamePath "System\$name"
+        if (-not (Test-Path $file)) { continue }
+        try {
+            $bytes = [IO.File]::ReadAllBytes($file)
+        }
+        catch { continue }
+        if (@($bytes | Where-Object { $_ -ge 128 }).Count -eq 0) { continue }
+        $text = [Text.Encoding]::GetEncoding(1251).GetString($bytes)
+        if ([regex]::IsMatch($text, '[А-Яа-яЁё]{3,}')) { return $true }
+    }
+    return $false
+}
+
 function Test-Admin {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = New-Object Security.Principal.WindowsPrincipal($identity)
@@ -351,6 +369,7 @@ if (-not (Test-Writable $systemDir) -or -not (Test-Writable $GamePath)) {
 # --- 3. Загрузка архива патча ----------------------------------------------
 
 $alreadyPatched = Test-UtPatched $GamePath
+$legacyRussian = Test-RussianLegacyLocalization $GamePath
 if ($alreadyPatched) {
     Write-Host "Патч OldUnreal 469 уже установлен — распаковка не нужна." -ForegroundColor Green
 }
@@ -501,6 +520,11 @@ if (-not $SkipIniTweak) {
         }
         else {
             Write-Host "Рендереры не найдены, конфиг не изменён." -ForegroundColor Yellow
+        }
+
+        if ($legacyRussian -and (Test-Path (Join-Path $GamePath "SystemLocalized\rut"))) {
+            Set-IniValue -Path $iniPath -Section "Engine.Engine" -Key "Language" -Value "rut" | Out-Null
+            Write-Host "Локализация: русская (Language=rut)." -ForegroundColor Green
         }
     }
 }
