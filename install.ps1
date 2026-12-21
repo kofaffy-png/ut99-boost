@@ -113,8 +113,11 @@ function Find-UtPath {
     foreach ($key in $regKeys) {
         if (Test-Path $key) {
             $folder = (Get-ItemProperty -Path $key -ErrorAction SilentlyContinue).Folder
-            if ($folder -and (Test-Path (Join-Path $folder "System\UnrealTournament.exe"))) {
-                return $folder
+            if ($folder) {
+                $folder = ([string]$folder).Trim().Trim('"').TrimEnd('\')
+                if (Test-Path (Join-Path $folder "System\UnrealTournament.exe")) {
+                    return $folder
+                }
             }
         }
     }
@@ -254,10 +257,13 @@ function Set-IniValue {
 Write-Step "Поиск Unreal Tournament"
 
 if ($GamePath) {
-    $GamePath = $GamePath.TrimEnd('\')
+    $GamePath = ([string]$GamePath).Trim().Trim('"').TrimEnd('\')
 }
 else {
     $GamePath = Find-UtPath
+}
+if ($GamePath) {
+    $GamePath = ([string]$GamePath).Trim().Trim('"').TrimEnd('\')
 }
 
 if (-not $GamePath) {
