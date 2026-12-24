@@ -13,7 +13,7 @@
     background: radial-gradient(1200px 600px at 50% -10%, #1d2b45, #0b0f17 60%);
     color: #e7ecf5; line-height: 1.6;
   }
-  main { max-width: 760px; margin: 0 auto; }
+  main { max-width: 780px; margin: 0 auto; }
   h1 { font-size: 2.2rem; margin: 0 0 8px; letter-spacing: -0.02em; }
   h1 span { color: #ff7a3d; }
   .sub { color: #9fb0c9; margin: 0 0 32px; }
@@ -22,8 +22,10 @@
     padding: 24px; margin-bottom: 18px;
   }
   h2 { font-size: 1.05rem; margin: 0 0 12px; color: #ffb08a; text-transform: uppercase; letter-spacing: .08em; }
+  h3 { font-size: 1rem; margin: 18px 0 8px; color: #ffd0b8; }
   ol, ul { margin: 0; padding-left: 22px; }
   li { margin: 6px 0; }
+  a { color: #ffb08a; }
   a.btn {
     display: inline-block; background: #ff7a3d; color: #1a0d05; font-weight: 700;
     padding: 14px 26px; border-radius: 10px; text-decoration: none; margin: 8px 0;
@@ -39,36 +41,78 @@
   }
   .note { color: #9fb0c9; font-size: .92rem; }
   .warn { border-left: 3px solid #ffb02e; padding-left: 14px; color: #d9c48f; }
+  .ok { color: #9fe0b0; }
   footer { color: #6d7f99; font-size: .85rem; margin-top: 28px; }
 </style>
 </head>
 <body>
 <main>
   <h1>UT99 <span>Boost</span></h1>
-  <p class="sub">Community-патч OldUnreal 469f и настройка рендера для слабого ПК.</p>
+  <p class="sub">Community-патч OldUnreal 469f, настройка рендера для слабого ПК и восстановление старых настроек и сохранений после 436.</p>
 
   <div class="card">
     <h2>Скачать</h2>
     <a class="btn" href="UT99-Boost.zip">Скачать UT99-Boost.zip</a>
-    <p class="note">Внутри: установщик, запускалка и инструкция. Файлы игры не входят.</p>
+    <p class="note">Внутри: установщик, запускалка и инструкция. Файлы игры не входят. Если архив уже скачивал раньше — перекачай: в нём исправленное восстановление.</p>
   </div>
 
   <div class="card">
-    <h2>Как установить</h2>
+    <h2>Как установить или починить</h2>
     <ol>
-      <li>Распакуй архив в любую папку — появится папка <code>UT99-Boost</code>.</li>
-      <li>Запусти <code>run.cmd</code> из неё. Если игра в <code>Program Files</code> — подтверди UAC, скрипт сам перезапустится с правами администратора. Игра должна быть закрыта.</li>
-      <li>Дальше всё автоматически: поиск игры, загрузка (~110 МБ), проверка SHA-256, бэкап, распаковка патча, настройка рендера, сохранение русского меню для русифицированных сборок и выдача прав на запись в папку игры.</li>
-      <li>Готово: игра запускается в 1024×768 без vsync. При первом запуске после патча появится штатный мастер <b>Unreal Tournament First-Time Configuration</b> — нажимай <code>Next &gt;</code>, в конце <code>Run!</code>. Он должен отвечать сразу.</li>
+      <li>Закрой Unreal Tournament. Распакуй архив в любую папку — появится папка <code>UT99-Boost</code>.</li>
+      <li>Запусти <code>run.cmd</code> из неё. Если игра в <code>Program Files</code> — подтверди UAC, скрипт сам перезапустится с правами администратора.</li>
+      <li>Дальше всё автоматически: поиск игры, загрузка патча (~110 МБ) и проверка SHA-256, бэкап, установка 469f, настройка рендера, выдача прав на запись в папку игры. Если раньше стояла 436, скрипт вернёт старые параметры экрана, профиль и сохранения.</li>
+      <li><b>Чистая установка:</b> при первом запуске появится штатный мастер <b>Unreal Tournament First-Time Configuration</b> — нажимай <code>Next &gt;</code>, в конце <code>Run!</code>. <b>Лечение после старой версии:</b> мастер не появится, игра сразу откроется со старыми настройками.</li>
+      <li>Повторный запуск <code>run.cmd</code> безопасен: уже установленный патч не переустанавливается, лишние изменения не вносятся.</li>
     </ol>
+  </div>
+
+  <div class="card">
+    <h2>Мастер первого запуска: что выбрать</h2>
+    <ul>
+      <li><b>Рендерер:</b> <code>Direct3D 11</code> — нормальный выбор для 469f, менять не нужно.</li>
+      <li><b>Мышь:</b> выбирай <b>Raw Input</b> («Необработанный ввод»), а <b>не Cursor</b>. <code>Cursor</code> — устаревший режим с низким разрешением курсора и ускорением указателя Windows; <code>DirectInput</code> тоже устарел.</li>
+    </ul>
+    <p class="note">Если в мастере уже выбрал Cursor — просто закрой игру и запусти обновлённый <code>run.cmd</code>: он переключит ввод на Raw Input и поправит масштаб интерфейса и шрифтов.</p>
+  </div>
+
+  <div class="card">
+    <h2>Почему «пропали» сохранения и настройки</h2>
+    <ul>
+      <li>Старый <code>UnrealTournament.exe</code> 436 был без манифеста, и Windows (UAC-виртуализация) складывала его записи в <code>%LOCALAPPDATA%\VirtualStore\Program Files (x86)\R.G. Virtus\Unreal\</code>. Там оставались старые <code>UnrealTournament.ini</code>, <code>User.ini</code> (профиль, слоты) и сохранения <code>Save\*.usa</code>.</li>
+      <li>Новый <code>UnrealTournament.exe</code> 469f имеет манифест и пишет напрямую в реальную папку игры. Файлы из VirtualStore он не видит — кажется, будто профиль и сохранения исчезли.</li>
+      <li>Вдобавок мастер 469f включает <code>AutoGUIScale</code> (масштаб меню от DPI Windows 125–150%) и <code>Cursor</code>, а 469f умеет динамически масштабировать шрифты — из-за этого меню и окно сохранений выглядят иначе, чем в 436.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Что возвращает обновлённый установщик</h2>
+    <ul>
+      <li><b>Окно и экран:</b> разрешение окна/полного экрана, яркость, полноэкранный режим, глубину цвета — из старого конфига 436, как было настроено.</li>
+      <li><b>Интерфейс:</b> старый <code>GUIScale</code> переносится в <code>ConfiguredGUIScale</code>, <code>AutoGUIScale=False</code>; в <code>User.ini</code> выключается динамическое масштабирование шрифтов 469 (<code>bEnableInGameScaling=False</code>, <code>InGameScalingFactor=1.000000</code>) — возвращаются статичные шрифты 436.</li>
+      <li><b>Мышь:</b> Raw Input (<code>UseRawHIDInput=True</code>, <code>UseDirectInput=False</code>, <code>UseLegacyCursorInput=False</code>, без ускорения указателя).</li>
+      <li><b>Профиль и сохранения:</b> старый <code>User.ini</code> и недостающие <code>Save\*.usa</code> переносятся в реальную папку игры. Существующие <code>.usa</code> не перезаписываются; новый профиль не затирается, если в текущем <code>User.ini</code> уже есть сохранения — скрипт только дополнит недостающее.</li>
+      <li><b>Рендерер:</b> на уже пропатченной игре не меняется — выбранный <code>Direct3D 11</code> и vsync остаются как есть. На чистой установке 436 по-прежнему выбирается <code>D3D9</code> → <code>XOpenGL</code> → <code>SoftDrv</code>.</li>
+      <li><code>FirstRun=469</code>: мастер первого запуска больше не побеспокоит и не сбросит восстановленные настройки.</li>
+      <li>Файлы модов и ядро патча 469f не изменяются — только конфиги игры.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Бэкапы и откат</h2>
+    <ul>
+      <li>При установке патча: <code>System\_ut99boost_backup_&lt;дата&gt;\</code> — старые <code>UnrealTournament.ini</code>, <code>User.ini</code> и копии заменяемых файлов.</li>
+      <li>Перед изменением конфигов при восстановлении: снимки <code>UnrealTournament.ini.before-repair</code> и <code>User.ini.before-repair</code> в папке бэкапа (создаются один раз, не перезаписываются).</li>
+      <li>Откат: закрой игру и верни файлы из <code>System\_ut99boost_backup_*</code> на место (<code>*.before-repair</code> → <code>UnrealTournament.ini</code> / <code>User.ini</code>).</li>
+    </ul>
   </div>
 
   <div class="card">
     <h2>Язык, настройки и сохранения</h2>
     <ul>
       <li>Если исходная игра была русифицирована, установщик включает встроенный русский перевод 469f (<code>Language=rut</code>) — меню остаётся русским. Для английского меню поменяй <code>Language=int</code> в <code>System\UnrealTournament.ini</code> при закрытой игре.</li>
-      <li>Профиль, управление и прогресс лежат в <code>System\User.ini</code>; установщик этот файл не заменяет.</li>
-      <li>Если на ПК несколько копий UT99, у каждой свой <code>System\User.ini</code>: патч ставится в одну копию, а настройки и прогресс из другой автоматически не переносятся.</li>
+      <li>Профиль, управление и прогресс лежат в <code>System\User.ini</code>; сохранения — в <code>Save\*.usa</code>. Старый cp1251-профиль переносится в UTF-8 с BOM, чтобы 469f читал русские имена.</li>
+      <li>Если на ПК несколько копий UT99, у каждой свой <code>System\User.ini</code> и <code>Save</code>: патч ставится в одну копию, настройки и прогресс из другой автоматически не переносятся.</li>
     </ul>
   </div>
 
@@ -85,12 +129,13 @@
     <h2>Если что-то пошло не так</h2>
     <p>При ошибке установщик сохраняет текст отчёта в <code>%TEMP%\ut99-boost-report.txt</code> — покажи этот файл или его скриншот. Если <code>run.cmd</code> ругается, что игра запущена, — закрой Unreal Tournament и повтори.</p>
     <p class="note">Если мастер первого запуска завис на «Detecting 3D video devices, please wait...» и Windows пишет «Не отвечает» — подожди ~1,5 минуты (сработает таймаут) или закрой игру и перезапусти <code>run.cmd</code>, чтобы установщик выдал права на запись в папку игры.</p>
+    <p class="note">Если старые настройки или сохранения не восстановились, пришли со второго ПК: список <code>System\_ut99boost_backup_*</code>, список <code>Save</code>, строки <code>[UTMenu.SlotWindow]</code> из <code>User.ini</code>, строки <code>[WinDrv.WindowsClient]</code> и <code>[UMenu.UMenuRootWindow]</code> из <code>UnrealTournament.ini</code> и масштаб дисплея Windows (100% / 125% / 150%).</p>
   </div>
 
   <div class="card">
     <h2>Одна команда</h2>
     <pre>powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://kofaffy-png.github.io/ut99-boost/install.ps1 -OutFile $env:TEMP\ut99-boost.ps1; & $env:TEMP\ut99-boost.ps1"</pre>
-    <p class="note">Страница: <a href="https://kofaffy-png.github.io/ut99-boost/" style="color:#ffb08a">kofaffy-png.github.io/ut99-boost</a> · Репозиторий: <a href="https://github.com/kofaffy-png/ut99-boost" style="color:#ffb08a">github.com/kofaffy-png/ut99-boost</a></p>
+    <p class="note">Страница: <a href="https://kofaffy-png.github.io/ut99-boost/">kofaffy-png.github.io/ut99-boost</a> · Репозиторий: <a href="https://github.com/kofaffy-png/ut99-boost">github.com/kofaffy-png/ut99-boost</a></p>
   </div>
 
   <p class="warn">Патч 469f распространяется проектом OldUnreal. Репозиторий не содержит файлов игры и не перевыкладывает бинарники — только скрипт установки и настройки.</p>
